@@ -1,13 +1,18 @@
 package ada.pi.fase3.services;
 
+import ada.pi.fase3.EntityNotFoundException;
 import ada.pi.fase3.models.dao.IReservaEntityDAO;
 import ada.pi.fase3.models.entities.ReservaEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 @Service
+@Transactional(readOnly = true)
 public class ReservasService {
 
     private final IReservaEntityDAO reservaEntityDAO;
@@ -16,23 +21,53 @@ public class ReservasService {
         this.reservaEntityDAO = reservaEntityDAO;
     }
 
-    public List<ReservaEntity> findAllReservas() {
+    public List<ReservaEntity> findAll() {
         return (List<ReservaEntity>) reservaEntityDAO.findAll();
     }
 
-    public Optional<ReservaEntity> findReservaById(int id) {
-        return reservaEntityDAO.findById(id);
+    public ReservaEntity findById(int id) {
+        return reservaEntityDAO.findById(id).orElseThrow(EntityNotFoundException::new);
     }
 
-    public ReservaEntity saveReserva(ReservaEntity reservaEntity) {
+    @Transactional
+    public ReservaEntity save(ReservaEntity reservaEntity) {
         return reservaEntityDAO.save(reservaEntity);
     }
 
-    public boolean existsReservaById(Integer id) {
-        return reservaEntityDAO.existsById(id);
+    @Transactional
+    public void deleteById(int id) {
+        if (reservaEntityDAO.existsById(id)) {
+            reservaEntityDAO.deleteById(id);
+        } else {
+            throw new EntityNotFoundException();
+        }
     }
 
-    public void  deleteReservaById(int id) {
-        reservaEntityDAO.deleteById(id);
+    @Transactional
+    public ReservaEntity update(ReservaEntity entity){
+        return reservaEntityDAO.findById(entity.getId())
+                .map(this.updateLogic(entity)).orElseThrow(EntityNotFoundException::new);
+    }
+
+    // FILTER
+    private Predicate<ReservaEntity> hasTelefono(){
+        return entity -> entity.getTelefono() != null;
+    }
+
+    // MAP
+    private Function<ReservaEntity,ReservaEntity> updateLogic(ReservaEntity entity){
+        return entityToUpdate -> {
+            entityToUpdate.setTelefono(entity.getTelefono());
+            entityToUpdate.setNombre(entity.getNombre());
+            entityToUpdate.setHora(entity.getHora());
+            entityToUpdate.setDia(entity.getDia());
+            entityToUpdate.setDeporte(entity.getDeporte());
+            return entityToUpdate;
+        };
+    }
+
+    // FOR EACH
+    private Consumer<ReservaEntity> printNames(){
+        return entity -> System.out.println(entity.getNombre());
     }
 }
